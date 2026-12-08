@@ -97,6 +97,38 @@ internal fun FrameGenMenu(
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
+                        val legacyImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) {
+                    val status = runCatching {
+                        val temp = java.io.File(context.cacheDir, "Lossless.dll.pick")
+                        try {
+                            context.contentResolver.openInputStream(uri)!!.use { input ->
+                                temp.outputStream().use { output -> input.copyTo(output) }
+                            }
+                            Lossless.import(context, temp)
+                        } finally {
+                            temp.delete()
+                        }
+                    }.getOrDefault(-99)
+                    Toast.makeText(context, Lossless.importMessage(context, status), Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(context, "No file received", Toast.LENGTH_LONG).show()
+                }
+            }
+            val legacyPickImport = {
+                runCatching { legacyImportLauncher.launch(arrayOf("*/*")) }
+                    .onFailure { Toast.makeText(context, "Picker error: ${it.message}", Toast.LENGTH_LONG).show() }
+                Unit
+            }
+            OutlinedButton(
+                onClick = legacyPickImport,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                    .controllerConfirm(onClick = legacyPickImport),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(stringResource(R.string.lsfg_import))
+            }
+            
             if (gameProfileId != null) {
                 val resetGame = onResetGame
                 OutlinedButton(
