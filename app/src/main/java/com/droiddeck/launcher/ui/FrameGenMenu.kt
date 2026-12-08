@@ -254,9 +254,15 @@ internal fun FrameGenMenu(
                     }
                 }.getOrDefault(-99)
                 Toast.makeText(context, Lossless.importMessage(context, status), Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(context, "No file received", Toast.LENGTH_LONG).show()
             }
         }
-        val pickImport = { importLauncher.launch(arrayOf("*/*")) }
+                val pickImport = {
+            runCatching { importLauncher.launch(arrayOf("*/*")) }
+                .onFailure { Toast.makeText(context, "Picker error: ${it.message}", Toast.LENGTH_LONG).show() }
+            Unit
+        }
         OutlinedButton(
             onClick = pickImport,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
