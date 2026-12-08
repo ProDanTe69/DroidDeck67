@@ -26,6 +26,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
+          set +e
           git config user.name "sync-bot"
           git config user.email "sync-bot@users.noreply.github.com"
           git remote add upstream https://github.com/Droid-Deck/DroidDeck.git
