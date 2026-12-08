@@ -104,6 +104,10 @@
             android:label="@string/steam_wall_label"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:exported="true" />
+                <activity
+            android:name="com.droiddeck.launcher.ui.ImportDllActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name=".input.ShortcutsRelay" android:exported="true">
             <intent-filter>
                 <action android:name="com.droiddeck.shortcuts.RELAY" />
