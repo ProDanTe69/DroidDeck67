@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import com.droiddeck.launcher.R
 import com.droiddeck.launcher.gpu.FrameGen
 import com.droiddeck.launcher.gpu.Lossless
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 
 @Composable
 internal fun FrameGenMenu(
@@ -236,6 +239,31 @@ internal fun FrameGenMenu(
             ),
         ) {
             Text("ZeroPacer" + if (pacerEnabled) " ✓" else "")
+        }
+                val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                val status = runCatching {
+                    val temp = java.io.File(context.cacheDir, "Lossless.dll.pick")
+                    try {
+                        context.contentResolver.openInputStream(uri)!!.use { input ->
+                            temp.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        Lossless.import(context, temp)
+                    } finally {
+                        temp.delete()
+                    }
+                }.getOrDefault(-99)
+                Toast.makeText(context, Lossless.importMessage(context, status), Toast.LENGTH_LONG).show()
+            }
+        }
+        val pickImport = { importLauncher.launch(arrayOf("*/*")) }
+        OutlinedButton(
+            onClick = pickImport,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                .controllerConfirm(onClick = pickImport).frameGenFocus(sessionHost),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Text(stringResource(R.string.lsfg_import))
         }
 
 
