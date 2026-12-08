@@ -116,7 +116,9 @@ internal fun FrameGenMenu(
                 }
             }
             val legacyPickImport = {
-                runCatching { legacyImportLauncher.launch(arrayOf("*/*")) }
+                            val intent = android.content.Intent(context, ImportDllActivity::class.java)
+            runCatching { context.startActivity(intent) }
+                .recoverCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .onFailure { Toast.makeText(context, "Picker error: ${it.message}", Toast.LENGTH_LONG).show() }
                 Unit
             }
@@ -291,7 +293,9 @@ internal fun FrameGenMenu(
             }
         }
                 val pickImport = {
-            runCatching { importLauncher.launch(arrayOf("*/*")) }
+                        val intent = android.content.Intent(context, ImportDllActivity::class.java)
+            runCatching { context.startActivity(intent) }
+                .recoverCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 .onFailure { Toast.makeText(context, "Picker error: ${it.message}", Toast.LENGTH_LONG).show() }
             Unit
         }
