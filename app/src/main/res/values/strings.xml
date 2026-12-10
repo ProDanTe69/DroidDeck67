@@ -82,7 +82,11 @@
     <string name="frame_gen_ddfg">DD-FG %1$d×</string>
     <string name="frame_gen_lsfg">LSFG %1$d×</string>
     <string name="frame_gen_lsfg_adaptive">LSFG Adaptive %1$d</string>
-    <string name="lsfg_needs_steam">Needs Lossless Scaling on Steam</string>
+    <string name="lsfg_needs_steam">Needs Lossless Scaling: import your own Lossless.dll</string>
+    <string name="lsfg_import">Import Lossless.dll…</string>
+    <string name="lsfg_imported">Lossless.dll imported</string>
+    <string name="lsfg_import_unchanged">This Lossless.dll is already in use</string>
+    <string name="lsfg_import_failed">Could not prepare LSFG from this Lossless.dll</string>
     <string name="lsfg_problem_failed">LSFG could not prepare its shaders from Lossless.dll</string>
     <string name="lsfg_npu_title">Use the NPU</string>
     <string name="lsfg_npu_hint">Moves LSFG\'s motion work from the GPU to the NPU. Adds one frame of delay.</string>

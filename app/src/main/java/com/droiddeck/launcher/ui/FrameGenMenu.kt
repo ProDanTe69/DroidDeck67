@@ -39,6 +39,9 @@ import com.droiddeck.launcher.gpu.LsfgNpu
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 
 @Composable
 internal fun FrameGenMenu(
@@ -101,6 +104,40 @@ internal fun FrameGenMenu(
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
+                        val legacyImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) {
+                    val status = runCatching {
+                        val temp = java.io.File(context.cacheDir, "Lossless.dll.pick")
+                        try {
+                            context.contentResolver.openInputStream(uri)!!.use { input ->
+                                temp.outputStream().use { output -> input.copyTo(output) }
+                            }
+                            Lossless.import(context, temp)
+                        } finally {
+                            temp.delete()
+                        }
+                    }.getOrDefault(-99)
+                    Toast.makeText(context, Lossless.importMessage(context, status), Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(context, "No file received", Toast.LENGTH_LONG).show()
+                }
+            }
+            val legacyPickImport = {
+                            val intent = android.content.Intent(context, ImportDllActivity::class.java)
+            runCatching { context.startActivity(intent) }
+                .recoverCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { Toast.makeText(context, "Picker error: ${it.message}", Toast.LENGTH_LONG).show() }
+                Unit
+            }
+            OutlinedButton(
+                onClick = legacyPickImport,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                    .controllerConfirm(onClick = legacyPickImport),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(stringResource(R.string.lsfg_import))
+            }
+            
             if (gameProfileId != null) {
                 val resetGame = onResetGame
                 OutlinedButton(
@@ -243,6 +280,39 @@ internal fun FrameGenMenu(
             ),
         ) {
             Text("ZeroPacer" + if (pacerEnabled) " ✓" else "")
+        }
+                val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                val status = runCatching {
+                    val temp = java.io.File(context.cacheDir, "Lossless.dll.pick")
+                    try {
+                        context.contentResolver.openInputStream(uri)!!.use { input ->
+                            temp.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        Lossless.import(context, temp)
+                    } finally {
+                        temp.delete()
+                    }
+                }.getOrDefault(-99)
+                Toast.makeText(context, Lossless.importMessage(context, status), Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(context, "No file received", Toast.LENGTH_LONG).show()
+            }
+        }
+                val pickImport = {
+                        val intent = android.content.Intent(context, ImportDllActivity::class.java)
+            runCatching { context.startActivity(intent) }
+                .recoverCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                .onFailure { Toast.makeText(context, "Picker error: ${it.message}", Toast.LENGTH_LONG).show() }
+            Unit
+        }
+        OutlinedButton(
+            onClick = pickImport,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                .controllerConfirm(onClick = pickImport).frameGenFocus(sessionHost),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Text(stringResource(R.string.lsfg_import))
         }
 
 
