@@ -6,8 +6,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   issues: write
+  pull-requests: write
 
 jobs:
   check:
@@ -20,7 +21,7 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.SYNC_TOKEN || github.token }}
 
-      - name: Check upstream (never pushes)
+      - name: Check upstream (never touches main, never pushes to the official repo)
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
           REPO: ${{ github.repository }}
@@ -69,6 +70,7 @@ jobs:
             git log --no-merges --format='- %h %s' HEAD..upstream/main | head -100
           } >> $REPORT
           PROBLEM=0
+          CONFLICT=0
 
           # 1) which of your files upstream also changed (info only)
           TOUCHED=""
@@ -97,6 +99,7 @@ jobs:
 
           if [ -n "$CONFLICTS" ]; then
             PROBLEM=1
+            CONFLICT=1
             {
               echo
               echo "## CONFLICTS (upstream changed the same lines as you)"
@@ -111,6 +114,7 @@ jobs:
             } >> $REPORT
           elif [ $MERGE_RC -ne 0 ]; then
             PROBLEM=1
+            CONFLICT=1
             { echo; echo "## merge failed without conflict markers"; echo '```'; cat merge.log; echo '```'; } >> $REPORT
           fi
 
@@ -133,7 +137,7 @@ jobs:
 
           git merge --abort 2>/dev/null || git reset --hard HEAD
 
-          # 4) report
+          # 4) result text
           if [ $PROBLEM -eq 1 ]; then
             { echo; echo "## RESULT: NOT safe to merge. main was not changed."; } >> $REPORT
             TITLE="upstream NOT safe to merge ($UP_SHA)"
@@ -142,10 +146,61 @@ jobs:
               echo
               echo "## RESULT: safe. the test merge is clean and all your edits are intact."
               echo
-              echo "to merge: Actions > Sync merge (manual) > Run workflow > leave upstream_sha empty (merges all new commits)"
+              echo "to merge: Actions > Sync merge (manual) > Run workflow > upstream_sha = $UP_SHA"
             } >> $REPORT
             TITLE="upstream safe to merge ($UP_SHA)"
           fi
+
+          # 5) on conflict only: copy upstream into a branch of THIS fork and open a PR in THIS fork
+          #    (base upstream-copy, head upstream-<sha>). Both sides are yours, so
+          #    "Resolve conflicts" works. Never overwrites an existing branch.
+          if [ $CONFLICT -eq 1 ]; then
+            BR="upstream-$UP_SHA"
+            BASEBR="upstream-copy"
+            {
+              echo
+              echo "## AUTO PR (conflicts found)"
+            } >> $REPORT
+            if ! git ls-remote --exit-code --heads origin "$BASEBR" >/dev/null 2>&1; then
+              echo "branch $BASEBR does not exist in this fork, so no PR was made." >> $REPORT
+            else
+              if git ls-remote --exit-code --heads origin "$BR" >/dev/null 2>&1; then
+                echo "branch $BR already exists, left untouched." >> $REPORT
+              elif git push origin "refs/remotes/upstream/main:refs/heads/$BR" > push.log 2>&1; then
+                echo "created branch $BR from upstream $UP_SHA in this fork." >> $REPORT
+              else
+                {
+                  echo "could not create branch $BR (the token may lack workflow scope):"
+                  echo '```'
+                  cat push.log
+                  echo '```'
+                  echo "create it by hand from commit $UP_SHA, then open a PR with base $BASEBR and compare $BR."
+                } >> $REPORT
+              fi
+              if git ls-remote --exit-code --heads origin "$BR" >/dev/null 2>&1; then
+                PRNUM=$(gh pr list --repo "$REPO" --head "$BR" --state all --json number --jq '.[0].number // empty')
+                if [ -n "$PRNUM" ]; then
+                  echo "PR #$PRNUM already exists for $BR." >> $REPORT
+                else
+                  PRURL=$(gh pr create --repo "$REPO" --base "$BASEBR" --head "$BR" \
+                    --title "Official update $UP_SHA" \
+                    --body "Auto-created by Sync upstream (safe). Upstream $UP_SHA conflicts with the fork edits. Open this PR, tap Resolve conflicts, fix the files, then merge into $BASEBR. Build and test on $BASEBR before anything goes to main." 2>&1)
+                  if [ $? -eq 0 ]; then
+                    echo "opened PR: $PRURL" >> $REPORT
+                  else
+                    {
+                      echo "could not open the PR (turn on Settings > Actions > General > Allow GitHub Actions to create and approve pull requests):"
+                      echo '```'
+                      echo "$PRURL"
+                      echo '```'
+                    } >> $REPORT
+                  fi
+                fi
+              fi
+            fi
+          fi
+
+          # 6) issue (one open issue is reused and updated)
           cat $REPORT
           TITLE="upstream sync: ${TITLE#upstream } - $BEHIND new commits"
           OPEN=$(gh issue list --repo "$REPO" --state open --search "upstream sync in:title" --json number --jq '.[0].number // empty')
